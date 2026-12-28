@@ -1,15 +1,42 @@
-// Fixed event names and public catalogue IDs only. Never send copied or typed text.
-const events = new Set(['view_section','view_expression','demo_interaction','copy_code','copy_brief','copy_color','add_to_collection','remove_from_collection','compare_expressions','share','select_filter']);
-const fields = new Set(['section','expression_id','expression_ids','placement','action','method','item_count','filter_name','filter_value']);
+import {byId,categories,categoryGroups,inputOptions,engineOptions} from './catalog.js';
+import {coverageAreas,learningOptions,targetOptions,contextOptions} from './coverage.js';
+import {trails} from './discovery.js';
+
+const keys = rows => rows.map(row => row[0]);
+const values = {
+  category:['all','saved',...keys(categories)], area:['all',...categoryGroups.map(g=>g.id),...coverageAreas.map(g=>g.id)],
+  input:keys(inputOptions), engine:keys(engineOptions), level:keys(learningOptions),
+  target:keys(targetOptions), context:keys(contextOptions), order:['curated','name','category'],
+  trail:trails.map(t=>t.id)
+};
+const eventsWithExpression = new Set(['copy_code','copy_brief','add_to_collection','remove_from_collection']);
 export function track(name, params = {}) {
-  if (!events.has(name)) return;
   try {
-    const safe = {send_to:'G-3HF4SGP3C6'};
-    for (const [key,value] of Object.entries(params)) {
-      if (fields.has(key) && (typeof value === 'number' || (typeof value === 'string' && /^[a-zA-Z0-9_,.-]{1,100}$/.test(value)))) safe[key] = value;
+    const id = byId.has(params.expression_id) ? params.expression_id : null;
+    let fields;
+    if (eventsWithExpression.has(name) && id) fields = {expression_id:id};
+    else if (name === 'copy_color') fields = {};
+    else if (name === 'view_section' && ['explore','easing','sound','colors'].includes(params.section))
+      fields = {section:params.section};
+    else if (name === 'view_expression' && id && ['page','dialog'].includes(params.placement))
+      fields = {expression_id:id,placement:params.placement};
+    else if (name === 'demo_interaction' && id && ['interact','reset','adjust','play','pause','replay'].includes(params.action))
+      fields = {expression_id:id,action:params.action};
+    else if (name === 'share' && ['native','copy_link'].includes(params.method))
+      fields = {method:params.method,...(id ? {expression_id:id} : {})};
+    else if (name === 'compare_expressions' && typeof params.expression_ids === 'string') {
+      const ids = params.expression_ids.split(',');
+      if ([2,3].includes(ids.length) && ids.length === params.item_count &&
+          new Set(ids).size === ids.length && ids.every(id => byId.has(id)))
+        fields = {expression_ids:ids.join(','),item_count:ids.length};
+    } else if (name === 'select_filter' && typeof params.filter_name === 'string') {
+      const key = params.filter_name === 'sort' ? 'order' :
+        params.filter_name === 'category-select' ? 'category' : params.filter_name.replace(/^(facet-|index-)/,'');
+      if (Object.hasOwn(values,key) && values[key].includes(params.filter_value))
+        fields = {filter_name:key,filter_value:params.filter_value};
     }
-    window.gtag?.('event', name, safe);
-  } catch { /* Measurement must never interrupt the experience. */ }
+    if (fields) window.minaTrack?.(name, fields);
+  } catch { /* Analytics must never interrupt the experience. */ }
 }
 export function expressionFromURL(value) {
   try {
