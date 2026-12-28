@@ -18,6 +18,8 @@ def serve(route):
     if not file.is_relative_to(root) or not file.is_file():return route.fulfill(status=404,body='Missing')
     if route.request.resource_type=='media':
         return route.fulfill(status=204,body='')
+    if file.suffix=='.html':
+        return route.fulfill(path=file,headers={'Content-Security-Policy':"worker-src 'none'"})
     route.fulfill(path=file)
 def controls(page):
     page.locator('a[href*="catalog.html"]').first.wait_for(state='attached',timeout=8000)
@@ -33,12 +35,13 @@ for p in (root.rglob('*.html') if plan['level']==4 else plan['html']):
 with sync_playwright() as pw:
     for engine,width in [(pw.chromium,1366),(pw.webkit,390)]:
         browser=engine.launch()
-        ctx=browser.new_context(viewport={'width':width,'height':860},service_workers='block',reduced_motion='reduce')
+        ctx=browser.new_context(viewport={'width':width,'height':860},reduced_motion='reduce')
         ctx.route('**/*',serve)
         page=ctx.new_page()
         errors=[]
         page.on('pageerror',lambda err:errors.append(str(err)))
-        for p in sorted(pages):
+        for count,p in enumerate(sorted(pages),1):
+            if count%25==0:print(engine.name,count,'/',len(pages),flush=True)
             url=prefix+quote(p.removesuffix('index.html') if Path(p).name=='index.html' else p)
             response=page.goto(url,wait_until='load',timeout=20000)
             assert response and response.ok,(p,response)
