@@ -1,0 +1,50 @@
+{
+  "version": "2.1.0",
+  "site_url": "https://djnaoyaman.github.io/gooooooooood_expression/",
+  "source_mode": "generated",
+  "source": [
+    "dist/",
+    "scripts/",
+    "site.config.json"
+  ],
+  "public_root": "dist",
+  "analytics_mode": "consent",
+  "build_commands": [
+    [
+      "npm",
+      "run",
+      "build"
+    ],
+    [
+      "npm",
+      "run",
+      "check"
+    ]
+  ],
+  "exclude": [],
+  "required_files": [
+    "index.html",
+    "sitemap.xml",
+    "robots.txt",
+    "404.html"
+  ],
+  "required_repo_files": [
+    ".github/workflows/pages.yml",
+    ".github/workflows/profile-review.yml",
+    ".github/workflows/site-update-date.yml",
+    "package.json",
+    "tests/site-update-browser.cjs",
+    "tests/site-update-date.test.mjs"
+  ],
+  "live_samples": [
+    "catalog.html",
+    "author.html",
+    "mina-measure.js",
+    "robots.txt"
+  ],
+  "samples": [
+    "catalog.html",
+    "author.html"
+  ],
+  "loader": "scripts/mina-measure.in.js"
+}
