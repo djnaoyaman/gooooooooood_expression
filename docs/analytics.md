@@ -1,13 +1,13 @@
 # Google Analytics 4
 
-測定ID: `G-3HF4SGP3C6`。`scripts/build-pages.mjs` の共通headでGoogleタグと `analytics.js` を全公開HTMLへ出力する。生成済みHTMLだけを編集しない。
+共通GTM `GTM-5C8NB8QH` 経由で `G-H8FLV1B8H1` に送信します。作品IDは `expression`、分類は `art_design`。公開ページのみ、フッターで同意後に計測を開始します。生成元は `scripts/build-pages.mjs` です。
 
 ## イベントの定義
 
 | イベント | 送信条件 | パラメータ |
 |---|---|---|
-| `page_view` | Googleタグによる通常のページ表示 | GA4標準 |
-| `view_section` | アプリの explore / easing / sound / colors 画面を表示。初回を含む | section |
+| `page_view` | 同意済みの公開ページ表示につき手動で1回 | 公開URL、作品ID、分野、内容ID |
+| `view_section` | アプリの explore / easing / sound / colors 画面を表示。許可後のみ | section |
 | `view_expression` | 表現の詳細ダイアログ、または個別ページを開く | expression_id, placement |
 | `demo_interaction` | 利用者による見本操作、再生・停止・再生し直し、設定の調整。自動再生・スクロールによる自動再開は除外 | expression_id, action |
 | `copy_code` | クリップボードまたはコピー用の代替APIでコードのコピーが成功 | expression_id |
@@ -20,11 +20,11 @@
 
 見本内の連続操作は同じ見本で1秒につき最大1件。クリックとキー操作を二重に数えない。共有のキャンセル、コピー失敗、手動コピー用の文字選択だけでは成功イベントを送らない。`share` の native は共有APIの正常終了を示し、受信者の受領を保証しない。個別ページの見本は分離したiframeから、対応する親だけへ操作通知を送る。
 
-独自イベントには検索語、入力テキスト、コピー内容、共有文章を含めない。GA4の標準イベント・拡張計測のURLやサイト内検索はプロパティ側の設定に従う。
+独自イベントには検索語、入力テキスト、コピー内容、共有文章を含めない。検索語付きURLではタグを読み込まず、送信URLにはクエリやフラグメントを含めません。
 
 ## GA4管理画面での設定
 
-サイト側のイベント実装と、GA4プロパティ側の「キーイベント」指定は別設定。管理者として対象プロパティを開き、`copy_code`、`add_to_collection`、`share` をキーイベントに指定する。`copy_brief` は依頼文の利用も成果とする場合に追加する。通常の閲覧・自動再生はキーイベントにしない。
+サイト側のイベント実装と、GA4プロパティ側の「キーイベント」指定は別設定。旧プロパティのキーイベントは履歴として保持します。共通プロパティのキーイベントは全作品への影響を確認してから設定します。`copy_brief` は依頼文の利用も成果とする場合に追加する。通常の閲覧・自動再生はキーイベントにしない。
 
 イベントスコープのカスタムディメンション候補: expression_id、placement、section、action、method、filter_name、filter_value。大量の組合せを生む expression_ids は通常登録しない。
 
