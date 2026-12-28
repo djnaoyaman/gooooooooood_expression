@@ -42,6 +42,31 @@ const server = http.createServer((req,res)=>{
         await page.goto(`${origin}/${file}`,{waitUntil:'domcontentloaded'});
         await page.waitForLoadState('networkidle');
         await page.evaluate(()=>document.fonts.ready);
+        // Scrolling to the footer adds another page of cards until the catalogue is exhausted.
+        if(file==='index.html'){
+          const total=await page.evaluate(async () => {
+            const cards = document.querySelector('#cards')
+            const marker = document.querySelector('#catalog-sentinel')
+            const total = Number(document.querySelector('#results-title span')?.textContent)
+            if (!cards || !marker || !Number.isInteger(total) || total < 1 || !cards.children.length)
+              throw new Error('Catalogue did not initialize')
+            while (!marker.hidden) {
+              const count = cards.children.length
+              if (count >= total) throw new Error('Unexpected pagination marker')
+              marker.scrollIntoView({block:'center',behavior:'instant'})
+              const start = performance.now()
+              while (cards.children.length === count) {
+                if (performance.now() - start > 10000) throw new Error('Catalogue stalled after '+count+' cards')
+                await new Promise(requestAnimationFrame)
+              }
+              if (cards.children.length <= count) throw new Error('Catalogue shrank during pagination')
+            }
+            if (cards.children.length !== total) throw new Error('Incomplete catalogue')
+            await document.fonts.ready
+            return total
+          });
+          console.log('Verified catalogue before footer measurement:',total,width);
+        }
         const date=page.locator('time[data-site-updated]');
         await date.scrollIntoViewIfNeeded();
         assert.equal(await date.count(),1,file);
