@@ -24,9 +24,14 @@ jobs:
           docker pull --platform linux/amd64 "$IMAGE"
           NODE_HOME="$(dirname "$(dirname "$(readlink -f "$(command -v node)")")")"
           test -x "$NODE_HOME/bin/npm"
+          PYTHON_HOME="$(python -c 'import sys; print(sys.base_prefix)')"
+          case "$PYTHON_HOME" in "$RUNNER_TOOL_CACHE"/Python/*) ;; *) echo "Expected isolated hosted Python, got $PYTHON_HOME" >&2; exit 1 ;; esac
+          test -x "$PYTHON_HOME/bin/python3"
           docker run --rm -i --pull=never --network none --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges \
             -e HOME=/tmp -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
             -e EXPECTED_NODE_VERSION="$(node -p process.versions.node)" -e EXPECTED_NPM_VERSION="$(npm --version)" \
+            -e EXPECTED_PYTHON_VERSION="$(python --version)" -e LD_LIBRARY_PATH=/opt/mina-python/lib \
+            -v "$PYTHON_HOME:/opt/mina-python:ro" \
             -v "$NODE_HOME:/opt/mina-node:ro" -v "$GITHUB_WORKSPACE:/work:ro" -w /work \
             --entrypoint /opt/mina-node/bin/node "$IMAGE" --input-type=commonjs - <<'NODE'
           const assert = require('node:assert/strict');
@@ -51,16 +56,20 @@ jobs:
             console.log(name, revision, b.browserVersion || '', dir);
           }
           fs.accessSync(require('playwright').chromium.executablePath(), fs.constants.X_OK);
-          console.log('Node', process.versions.node, 'npm', process.env.EXPECTED_NPM_VERSION, 'Python', execFileSync('python3', ['--version'], {encoding:'utf8'}).trim());
+          const python = execFileSync('/opt/mina-python/bin/python3', ['--version'], {encoding:'utf8'}).trim();
+          assert.equal(python, process.env.EXPECTED_PYTHON_VERSION);
+          console.log('Node', process.versions.node, 'npm', process.env.EXPECTED_NPM_VERSION, python);
           NODE
-          printf 'MINA_NATIVE_NODE_HOME=%s\nMINA_NATIVE_PW_IMAGE=%s\n' "$NODE_HOME" "$IMAGE" >> "$GITHUB_ENV"
+          printf 'MINA_NATIVE_NODE_HOME=%s\nMINA_NATIVE_PW_IMAGE=%s\nMINA_NATIVE_PYTHON_HOME=%s\n' "$NODE_HOME" "$IMAGE" "$PYTHON_HOME" >> "$GITHUB_ENV"
       - name: Run the existing profile browser review
         run: |
           set -euo pipefail
           docker run --rm --pull=never --network none --init --shm-size=1g \
             --user "$(id -u):$(id -g)" --cap-drop=ALL --security-opt=no-new-privileges \
             -e HOME=/tmp -e CI=true -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-            -e PATH=/opt/mina-node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            -e PATH=/opt/mina-node/bin:/opt/mina-python/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            -e LD_LIBRARY_PATH=/opt/mina-python/lib \
+            -v "$MINA_NATIVE_PYTHON_HOME:/opt/mina-python:ro" \
             -v "$MINA_NATIVE_NODE_HOME:/opt/mina-node:ro" -v "$GITHUB_WORKSPACE:/work" -w /work \
             --entrypoint /bin/bash "$MINA_NATIVE_PW_IMAGE" -euc '
               python3 -m http.server 8765 --bind 127.0.0.1 --directory dist >/tmp/profile-server.log 2>&1 &
